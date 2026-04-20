@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>光缆位置配置与标签管理</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="/service-cable-positioning/">
+
+  <link rel="stylesheet"
+        href="vendor/leaflet/leaflet.css">
+  <script src="vendor/leaflet/leaflet.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+      background: #f3f5f9;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .topbar {
+      height: 48px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #1e88e5, #3949ab);
+      color: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .topbar-nav a {
+      color: #cfd8ff;
+      text-decoration: none;
+      margin-left: 16px;
+      font-size: 13px;
+    }
+    .topbar-nav a.active {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      padding: 8px;
+      gap: 8px;
+      box-sizing: border-box;
+    }
+
+    #sidebar {
+      width: 340px;
+      min-width: 280px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+      padding: 10px;
+      box-sizing: border-box;
+      min-width: 0;
+    }
+    .card h2 {
+      margin: 0 0 4px 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1f2933;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+
+    #cable-tree {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overflow-x: hidden;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      padding: 4px;
+      background: #f9fafb;
+    }
+    .cable-node {
+      min-width: 0;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      overflow: hidden;
+    }
+    .cable-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 4px 6px;
+      background: #f3f4ff;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      color: #1f2933;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .cable-header span.meta {
+      display: block;
+      max-width: 100%;
+      font-weight: normal;
+      color: #6b7280;
+      font-size: 11px;
+      margin-left: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .segment-list {
+      min-width: 0;
+      padding: 4px 6px;
+      overflow-x: hidden;
+    }
+    .segment-item {
+      display: block;
+      width: 100%;
+      padding: 3px 4px;
+      margin-bottom: 2px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #374151;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .segment-item:hover {
+      background: #eef4ff;
+    }
+    .segment-item.active {
+      background: #e3f2fd;
+      border: 1px solid #1e88e5;
+    }
+
+    #map-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 8px;
+    }
+    #map {
+      flex: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+    }
+    #details {
+      box-sizing: border-box;
+      height: 260px;
+      min-width: 0;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+      padding: 8px;
+      display: flex;
+      gap: 8px;
+    }
+
+    #segment-panel {
+      width: 260px;
+      min-width: 220px;
+      overflow: auto;
+      border-right: 1px solid #e5e7eb;
+      padding-right: 8px;
+      box-sizing: border-box;
+    }
+    #segment-panel h3 {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #segment-panel p {
+      margin: 2px 0;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    #segment-panel label {
+      display: block;
+      font-size: 12px;
+      margin-top: 6px;
+      color: #374151;
+    }
+    #segmentNameInput {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px 6px;
+      font-size: 12px;
+      margin-top: 2px;
+      border-radius: 4px;
+      border: 1px solid #d1d5db;
+    }
+    #segment-buttons {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #segment-buttons button {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #1e88e5;
+      background: #1e88e5;
+      color: #fff;
+      cursor: pointer;
+    }
+    #segment-buttons button.secondary {
+      border-color: #9ca3af;
+      background: #fff;
+      color: #374151;
+    }
+    #segment-buttons button:hover {
+      opacity: 0.9;
+    }
+    #splitStatus {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #d32f2f;
+    }
+
+    #tag-panel {
+      flex: 1;
+      min-width: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #tag-panel h3 {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    table.tag-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .tag-table th, .tag-table td {
+      border: 1px solid #e5e7eb;
+      padding: 3px 4px;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .tag-table thead {
+      background: #f9fafb;
+    }
+    .tag-table tbody tr {
+      cursor: pointer;
+    }
+    .tag-table tbody tr:hover {
+      background: #f3f4f6;
+    }
+    .tag-table tbody tr.active {
+      background: #fee2b3;
+    }
+
+    #tag-edit {
+      border-top: 1px solid #e5e7eb;
+      padding-top: 4px;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    #tag-edit h4 {
+      margin: 4px 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #tag-edit label {
+      display: block;
+      margin-top: 4px;
+      color: #374151;
+    }
+    #tag-edit input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 3px 4px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #d1d5db;
+      margin-top: 2px;
+    }
+    #saveTagBtn {
+      margin-top: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #1e88e5;
+      background: #1e88e5;
+      color: #fff;
+      cursor: pointer;
+    }
+    #saveTagBtn:hover {
+      opacity: 0.9;
+    }
+
+    :root {
+      --bg: #0b1120;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #6b7280;
+      --brand: #0f766e;
+      --accent: #f59e0b;
+      --border: #e2e8f0;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "Rubik", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% -10%, rgba(15, 118, 110, 0.18), transparent 55%),
+        radial-gradient(800px 500px at 100% 0%, rgba(245, 158, 11, 0.12), transparent 45%),
+        #f2f5f9;
+    }
+    .topbar {
+      height: 56px;
+      background: linear-gradient(90deg, #0f766e, #0b1120 70%);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+    }
+    .topbar-title {
+      font-size: 17px;
+      letter-spacing: 0.2px;
+    }
+    .topbar-nav a {
+      color: rgba(255, 255, 255, 0.7);
+    }
+    .topbar-nav a.active {
+      color: #ffffff;
+    }
+    .card {
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: var(--panel);
+    }
+    #sidebar > .card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .card-sub {
+      color: var(--muted);
+    }
+    #saveSegmentBtn,
+    #splitSegmentBtn,
+    #saveTagBtn {
+      border-radius: 6px;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+    #saveSegmentBtn.secondary {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+    }
+    #map {
+      border: 1px solid var(--border);
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+    }
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-title">光缆位置配置与标签管理</div>
+    <div class="topbar-nav">
+      <a href="./index.html">地图查询</a>
+      <a href="./config.html" class="active">配置管理</a>
+      <a href="./epc-mapping.html">EPC映射</a>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="sidebar">
+      <div class="card">
+        <h2>上传附件</h2>
+        <div class="card-sub">选择 Excel 后上传解析到数据库。</div>
+        <input id="uploadExcelInput" type="file" accept=".xlsx" style="width:100%;margin:6px 0 8px 0;">
+        <button id="uploadExcelBtn">上传解析</button>
+      </div>
+      <div class="card" style="flex:1;min-height:0;">
+        <h2>光缆与段结构</h2>
+        <div class="card-sub">
+          左侧为光缆树状结构，可按段精细配置。
+        </div>
+        <div id="cable-tree"></div>
+      </div>
+    </div>
+
+    <div id="map-panel">
+      <div id="map"></div>
+      <div id="details">
+        <div id="segment-panel">
+          <h3>光缆段信息</h3>
+          <p id="segment-basic">请选择一条光缆段。</p>
+          <label for="segmentNameInput">光缆段名称</label>
+          <input id="segmentNameInput" type="text" placeholder="段名称">
+          <div id="segment-buttons">
+            <button id="saveSegmentBtn">保存名称</button>
+            <button id="splitSegmentBtn" class="secondary">拆分本段</button>
+            <button id="cancelSplitBtn" class="secondary" hidden>取消拆分</button>
+          </div>
+          <div id="splitStatus"></div>
+        </div>
+        <div id="tag-panel">
+          <h3>标签列表</h3>
+          <div id="tag-table-container">
+            <p style="font-size:12px;color:#6b7280;margin:0;">暂无数据。</p>
+          </div>
+          <div id="tag-edit">
+            <h4>标签编辑</h4>
+            <p style="font-size:11px;color:#6b7280;margin:0 0 4px 0;">
+              可以在表格中或地图上选中标签，再在此处修改信息并保存。
+            </p>
+            <label for="tagEpcInput">EPC</label>
+            <input id="tagEpcInput" type="text" placeholder="EPC 码">
+            <label for="tagTimeInput">时间</label>
+            <input id="tagTimeInput" type="text" placeholder="例：2025-11-25 09:30:00">
+            <label for="tagLatInput">纬度 (lat)</label>
+            <input id="tagLatInput" type="text" placeholder="23.130000">
+            <label for="tagLngInput">经度 (lng)</label>
+            <input id="tagLngInput" type="text" placeholder="113.270000">
+            <button id="saveTagBtn">保存标签修改</button>
+          </div>
+        </div>
+      </div>
+</div>
+</div>
+</div>
+<div id="toast" class="toast"></div>
+
+  <script src="./project-data.js"></script>
+  <script src="./js/bootstrap.js"></script>
+  <script src="./js/config.js"></script>
+</body>
+</html>

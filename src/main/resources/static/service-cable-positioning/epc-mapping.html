@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>光缆 EPC 映射</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="/service-cable-positioning/">
+  <style>
+    :root {
+      --bg: #eef3f6;
+      --panel: #ffffff;
+      --text: #152332;
+      --muted: #6f7f8f;
+      --brand: #0f8a80;
+      --brand-dark: #0b1120;
+      --border: #d5e0e8;
+      --soft: #f5f8fb;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1000px 500px at 10% -10%, rgba(15, 138, 128, 0.14), transparent 55%),
+        radial-gradient(900px 480px at 100% 0%, rgba(148, 163, 184, 0.16), transparent 45%),
+        var(--bg);
+    }
+    #app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      height: 56px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, var(--brand) 0%, var(--brand-dark) 72%);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+    }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .topbar-nav {
+      display: flex;
+      gap: 16px;
+    }
+    .topbar-nav a {
+      text-decoration: none;
+      color: rgba(255,255,255,0.76);
+      font-size: 12px;
+    }
+    .topbar-nav a.active {
+      color: #fff;
+      font-weight: 600;
+    }
+    .page {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      min-height: 0;
+    }
+    .toolbar,
+    .table-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .toolbar {
+      padding: 14px 16px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .toolbar-title {
+      min-width: 110px;
+      margin-right: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--brand-dark);
+    }
+    .toolbar input[type="file"],
+    .toolbar input[type="search"] {
+      min-width: 220px;
+      height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--soft);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+    }
+    .toolbar input[type="search"] {
+      flex: 1;
+    }
+    .toolbar button {
+      height: 44px;
+      padding: 0 18px;
+      border: 1px solid var(--brand);
+      background: var(--brand);
+      color: #fff;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .toolbar button.secondary {
+      background: #fff;
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .toolbar button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .stat {
+      min-width: 112px;
+      height: 54px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .stat-value {
+      margin-top: 3px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .status {
+      width: 100%;
+      min-height: 18px;
+      padding-left: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status.error {
+      color: #b91c1c;
+    }
+    .status.success {
+      color: var(--brand);
+    }
+    .table-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .table-head {
+      padding: 14px 14px 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .table-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #edf5f6;
+      z-index: 1;
+    }
+    tbody tr:hover {
+      background: #f8fbfd;
+    }
+    .epc-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .epc-list li + li {
+      margin-top: 4px;
+    }
+    .empty {
+      padding: 32px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 960px) {
+      .toolbar-title,
+      .toolbar input[type="file"],
+      .toolbar input[type="search"] {
+        width: 100%;
+      }
+      .toolbar input[type="search"] {
+        flex: auto;
+      }
+      .stat {
+        min-width: calc(50% - 6px);
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-title">光缆 EPC 映射</div>
+    <div class="topbar-nav">
+      <a href="./index.html">地图查询</a>
+      <a href="./config.html">配置管理</a>
+      <a href="./epc-mapping.html" class="active">EPC映射</a>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="toolbar">
+      <div class="toolbar-title">映射上传</div>
+      <input id="fileInput" type="file" accept=".xlsx">
+      <button id="uploadBtn">上传解析</button>
+      <button id="reloadBtn" class="secondary">刷新</button>
+      <div class="stat">
+        <div class="stat-label">光缆数</div>
+        <div id="cableCount" class="stat-value">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">EPC总数</div>
+        <div id="tagCount" class="stat-value">0</div>
+      </div>
+      <input id="searchInput" type="search" placeholder="筛选光缆名称或 EPC">
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-head">光缆映射表</div>
+      <div id="tableScroll" class="table-scroll">
+        <div class="empty">正在加载数据...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/epc-mapping.js"></script>
+</body>
+</html>

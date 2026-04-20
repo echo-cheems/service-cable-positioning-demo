@@ -1,0 +1,19 @@
+target/
+.idea/
+.vscode/
+*.iml
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+
+# Local Spring overrides
+src/main/resources/application-local.properties
+
+# Build outputs
+*.class
+*.jar
+*.war
+
+# OS-generated files
+desktop.ini

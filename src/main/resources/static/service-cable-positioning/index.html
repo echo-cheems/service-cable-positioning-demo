@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>光缆位置与标签信息查询</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="/service-cable-positioning/">
+
+  <link rel="stylesheet"
+        href="vendor/leaflet/leaflet.css">
+  <script src="vendor/leaflet/leaflet.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+      background: #f3f5f9;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .topbar {
+      height: 48px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #1e88e5, #3949ab);
+      color: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .topbar-nav a {
+      color: #cfd8ff;
+      text-decoration: none;
+      margin-left: 16px;
+      font-size: 13px;
+    }
+    .topbar-nav a.active {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      padding: 8px;
+      gap: 8px;
+      box-sizing: border-box;
+    }
+
+    #sidebar {
+      width: 340px;
+      min-width: 280px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+      padding: 10px;
+      box-sizing: border-box;
+    }
+    .card h2 {
+      margin: 0 0 6px 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1f2933;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .search-box input {
+      flex: 1;
+      padding: 6px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .search-box button {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #1e88e5;
+      background: #1e88e5;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .search-box button.secondary {
+      border-color: #9ca3af;
+      background: #fff;
+      color: #374151;
+    }
+
+    #cable-list {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overflow-x: hidden;
+      max-height: calc(100vh - 180px);
+    }
+    .cable-item {
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      background: #fff;
+      transition: background 0.1s, box-shadow 0.1s, border-color 0.1s;
+    }
+    .cable-item:hover {
+      background: #f3f6ff;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+    }
+    .cable-item.active {
+      border-color: #1e88e5;
+      background: #e3f2fd;
+    }
+    .cable-item .title {
+      font-weight: 600;
+      font-size: 13px;
+      color: #111827;
+      margin-bottom: 2px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .cable-item .meta {
+      font-size: 12px;
+      color: #6b7280;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    #map-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 8px;
+    }
+    #map-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    #map {
+      flex: 1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #details {
+      height: 220px;
+      min-width: 0;
+      overflow: auto;
+    }
+
+    table.tag-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    .tag-table th, .tag-table td {
+      border: 1px solid #e5e7eb;
+      padding: 4px 6px;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .tag-table thead {
+      background: #f9fafb;
+    }
+    .tag-table tbody tr {
+      cursor: pointer;
+    }
+    .tag-table tbody tr:hover {
+      background: #f3f4f6;
+    }
+    .tag-table tbody tr.active {
+      background: #fee2b3;
+    }
+
+    :root {
+      --bg: #0b1120;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #6b7280;
+      --brand: #0f766e;
+      --accent: #f59e0b;
+      --border: #e2e8f0;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "Rubik", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% -10%, rgba(15, 118, 110, 0.18), transparent 55%),
+        radial-gradient(800px 500px at 100% 0%, rgba(245, 158, 11, 0.12), transparent 45%),
+        #f2f5f9;
+    }
+    .topbar {
+      height: 56px;
+      background: linear-gradient(90deg, #0f766e, #0b1120 70%);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+    }
+    .topbar-title {
+      font-size: 17px;
+      letter-spacing: 0.2px;
+    }
+    .topbar-nav a {
+      color: rgba(255, 255, 255, 0.7);
+    }
+    .topbar-nav a.active {
+      color: #ffffff;
+    }
+    .card {
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: var(--panel);
+    }
+    .card-sub {
+      color: var(--muted);
+    }
+    .search-box input {
+      border-radius: 6px;
+    }
+    .search-box button {
+      border-radius: 6px;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+    .search-box button.secondary {
+      border-color: var(--border);
+      background: transparent;
+      color: var(--text);
+    }
+    .cable-item.active {
+      border-color: var(--brand);
+      background: rgba(15, 118, 110, 0.12);
+    }
+    .map-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .toggle input {
+      accent-color: var(--brand);
+    }
+    .ghost {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    #map {
+      border: 1px solid var(--border);
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+    }
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-title">光缆位置与标签信息查询</div>
+    <div class="topbar-nav">
+      <a href="./index.html" class="active">地图查询</a>
+      <a href="./config.html">配置管理</a>
+      <a href="./epc-mapping.html">EPC映射</a>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="sidebar">
+      <div class="card">
+        <h2>快速搜索</h2>
+        <div class="card-sub">
+          支持按光缆名称 / 编码 / ID 或标签 EPC / ID 搜索。
+        </div>
+        <div class="search-box">
+          <input id="searchInput" type="text"
+                 placeholder="输入光缆名/代码 或 EPC/标签ID">
+          <button id="searchBtn">搜索</button>
+          <button id="resetBtn" class="secondary">重置</button>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;min-height:0;">
+        <h2>光缆列表</h2>
+        <div class="card-sub">
+          点击光缆，可在地图和下方表格中查看对应的所有标签。
+        </div>
+        <div id="cable-list"></div>
+      </div>
+    </div>
+
+    <div id="map-panel">
+      <div class="card" id="map-card">
+        <h2>地图总览</h2>
+        <div class="card-sub">
+          所有光缆以折线形式展示，标签以圆点展示，可缩放查看。
+        </div>
+        <div class="map-actions">
+          <label class="toggle"><input id="toggleCables" type="checkbox" checked> Cables</label>
+          <label class="toggle"><input id="toggleTags" type="checkbox" checked> Tags</label>
+          <button id="fitAllBtn" class="ghost">Fit</button>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="card" id="details">
+        <p style="color:#6b7280;margin:0;font-size:13px;">请选择一条光缆或标签查看详细信息。</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+  <script src="./project-data.js"></script>
+  <script src="./js/bootstrap.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
