@@ -25,9 +25,12 @@ public class EpcMappingRepository {
     private static final String TABLE_NAME = "CABLE_EPC_MAPPING";
 
     private final JdbcTemplate jdbcTemplate;
+    private final NativeDbBridge nativeDbBridge;
 
-    public EpcMappingRepository(ObjectProvider<JdbcTemplate> jdbcTemplateProvider) {
+    public EpcMappingRepository(ObjectProvider<JdbcTemplate> jdbcTemplateProvider,
+                                NativeDbBridge nativeDbBridge) {
         this.jdbcTemplate = jdbcTemplateProvider.getIfAvailable();
+        this.nativeDbBridge = nativeDbBridge;
     }
 
     public boolean isConfigured() {
@@ -38,12 +41,15 @@ public class EpcMappingRepository {
         ensureConfigured();
         ensureSchema();
 
-        List<Map<String, Object>> rows = jdbcTemplate.query(
-            "SELECT SOURCE_NAME, SHEET_NAME, COLUMN_INDEX, CABLE_NAME, EPC_CODE, SORT_INDEX "
-                + "FROM " + TABLE_NAME + " "
-                + "ORDER BY CABLE_NAME, SHEET_NAME, COLUMN_INDEX, SORT_INDEX",
-            mappingRowMapper()
-        );
+        List<Map<String, Object>> rows = nativeDbBridge.fetchEpcRows();
+        if (rows == null) {
+            rows = jdbcTemplate.query(
+                "SELECT SOURCE_NAME, SHEET_NAME, COLUMN_INDEX, CABLE_NAME, EPC_CODE, SORT_INDEX "
+                    + "FROM " + TABLE_NAME + " "
+                    + "ORDER BY CABLE_NAME, SHEET_NAME, COLUMN_INDEX, SORT_INDEX",
+                mappingRowMapper()
+            );
+        }
 
         String sourceName = "";
         int totalTagCount = 0;
@@ -92,6 +98,10 @@ public class EpcMappingRepository {
     }
 
     public Map<String, Integer> fetchOrderIndexMap() {
+        Map<String, Integer> nativeResult = nativeDbBridge.fetchOrderIndexMap();
+        if (nativeResult != null) {
+            return nativeResult;
+        }
         Map<String, Integer> result = new LinkedHashMap<String, Integer>();
         try {
             ensureConfigured();
@@ -112,6 +122,10 @@ public class EpcMappingRepository {
     }
 
     public Integer findSortIndex(String cableName, String epcCode) {
+        Integer nativeResult = nativeDbBridge.findSortIndex(cableName, epcCode);
+        if (nativeResult != null) {
+            return nativeResult;
+        }
         try {
             ensureConfigured();
             ensureSchema();
@@ -131,6 +145,10 @@ public class EpcMappingRepository {
     public void replaceAllMappings(String sourceName, List<Map<String, Object>> mappings) {
         ensureConfigured();
         ensureSchema();
+
+        if (nativeDbBridge.replaceAllMappings(sourceName, mappings)) {
+            return;
+        }
 
         jdbcTemplate.update("DELETE FROM " + TABLE_NAME);
         Timestamp uploadedAt = new Timestamp(System.currentTimeMillis());
@@ -164,6 +182,9 @@ public class EpcMappingRepository {
     public void renameCable(String oldName, String newName) {
         ensureConfigured();
         ensureSchema();
+        if (nativeDbBridge.renameEpcCable(oldName, newName)) {
+            return;
+        }
         jdbcTemplate.update(
             "UPDATE " + TABLE_NAME + " SET CABLE_NAME = ? WHERE CABLE_NAME = ?",
             newName, oldName

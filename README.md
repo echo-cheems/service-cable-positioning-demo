@@ -69,6 +69,7 @@
 - JDK 8
 - Maven 3.6+
 - 达梦数据库实例
+- 可选：MinGW `g++`，用于编译原生 C++ 逻辑模块
 
 ### 2. 配置数据库
 
@@ -77,7 +78,7 @@
 ```powershell
 $env:DM_DB_URL="jdbc:dm://127.0.0.1:5236"
 $env:DM_DB_USERNAME="SYSDBA"
-$env:DM_DB_PASSWORD="your_password"
+$env:DM_DB_PASSWORD="PassiveIot2026"
 ```
 
 也可以参考 `src/main/resources/application-example.properties` 自行准备本地配置。
@@ -93,6 +94,37 @@ mvn spring-boot:run
 ```text
 http://localhost:8080/
 ```
+
+## 可选原生 C++ 逻辑
+
+项目中已经把一部分纯逻辑和数据库访问抽成了独立 C++ 模块，位于 `native/logic_engine.cpp`，当前覆盖：
+
+- 折线长度计算
+- 分段展示折线拼接与去重
+- 时间戳新旧比较
+- 达梦数据库 ODBC 读写桥接
+
+编译命令：
+
+```powershell
+.\native\build-native.ps1
+```
+
+编译成功后，设置环境变量让 Java 优先调用原生模块：
+
+```powershell
+$env:SERVICE_CABLE_NATIVE_EXE="$PWD\native\build\native_logic.exe"
+```
+
+如果需要让原生模块直接连接达梦数据库，还需要同时设置数据库环境变量：
+
+```powershell
+$env:DM_DB_URL="jdbc:dm://127.0.0.1:5236"
+$env:DM_DB_USERNAME="SYSDBA"
+$env:DM_DB_PASSWORD="PassiveIot2026"
+```
+
+如果没有设置这个环境变量，系统会自动回退到 Java 实现。
 
 ## 示例数据
 

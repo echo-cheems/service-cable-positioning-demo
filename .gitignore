@@ -4,6 +4,7 @@ target/
 *.iml
 *.log
 *.tmp
+native/build/
 Thumbs.db
 .DS_Store
 

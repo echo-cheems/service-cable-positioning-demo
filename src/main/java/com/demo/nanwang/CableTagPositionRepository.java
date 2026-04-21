@@ -25,9 +25,12 @@ public class CableTagPositionRepository {
     private static final String TABLE_NAME = "CABLE_TAG_POSITION";
 
     private final JdbcTemplate jdbcTemplate;
+    private final NativeDbBridge nativeDbBridge;
 
-    public CableTagPositionRepository(ObjectProvider<JdbcTemplate> jdbcTemplateProvider) {
+    public CableTagPositionRepository(ObjectProvider<JdbcTemplate> jdbcTemplateProvider,
+                                      NativeDbBridge nativeDbBridge) {
         this.jdbcTemplate = jdbcTemplateProvider.getIfAvailable();
+        this.nativeDbBridge = nativeDbBridge;
     }
 
     public boolean isConfigured() {
@@ -37,6 +40,10 @@ public class CableTagPositionRepository {
     public boolean hasData() {
         ensureConfigured();
         ensureSchema();
+        Boolean nativeResult = nativeDbBridge.hasTagData();
+        if (nativeResult != null) {
+            return nativeResult.booleanValue();
+        }
         Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + TABLE_NAME, Integer.class);
         return count != null && count.intValue() > 0;
     }
@@ -44,6 +51,10 @@ public class CableTagPositionRepository {
     public List<Map<String, Object>> fetchAllOrdered() {
         ensureConfigured();
         ensureSchema();
+        List<Map<String, Object>> nativeRows = nativeDbBridge.fetchAllTagsOrdered();
+        if (nativeRows != null) {
+            return nativeRows;
+        }
         return jdbcTemplate.query(
             "SELECT ID, SOURCE_NAME, CABLE_NAME, EPC_CODE, TAG_SEQ, LAT, LNG, TIME_READ, UPLOADED_AT "
                 + "FROM " + TABLE_NAME + " ORDER BY CABLE_NAME, TAG_SEQ, ID",
@@ -54,6 +65,10 @@ public class CableTagPositionRepository {
     public Map<String, Object> findById(long id) {
         ensureConfigured();
         ensureSchema();
+        Map<String, Object> nativeRow = nativeDbBridge.findTagById(id);
+        if (nativeRow != null) {
+            return nativeRow;
+        }
         List<Map<String, Object>> rows = jdbcTemplate.query(
             "SELECT ID, SOURCE_NAME, CABLE_NAME, EPC_CODE, TAG_SEQ, LAT, LNG, TIME_READ, UPLOADED_AT "
                 + "FROM " + TABLE_NAME + " WHERE ID = ?",
@@ -92,6 +107,10 @@ public class CableTagPositionRepository {
     public Map<String, Object> findByCableAndEpc(String cableName, String epcCode) {
         ensureConfigured();
         ensureSchema();
+        Map<String, Object> nativeRow = nativeDbBridge.findTagByCableAndEpc(cableName, epcCode);
+        if (nativeRow != null) {
+            return nativeRow;
+        }
         List<Map<String, Object>> rows = jdbcTemplate.query(
             "SELECT ID, SOURCE_NAME, CABLE_NAME, EPC_CODE, TAG_SEQ, LAT, LNG, TIME_READ, UPLOADED_AT "
                 + "FROM " + TABLE_NAME + " WHERE CABLE_NAME = ? AND EPC_CODE = ?",
@@ -105,6 +124,10 @@ public class CableTagPositionRepository {
     public long nextId() {
         ensureConfigured();
         ensureSchema();
+        Long nativeNextId = nativeDbBridge.nextTagId();
+        if (nativeNextId != null) {
+            return nativeNextId.longValue();
+        }
         Long maxId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(ID), 0) FROM " + TABLE_NAME, Long.class);
         return maxId == null ? 1L : maxId.longValue() + 1L;
     }
@@ -114,6 +137,9 @@ public class CableTagPositionRepository {
                           Integer tagSeq, double lat, double lng, String timeRead) {
         ensureConfigured();
         ensureSchema();
+        if (nativeDbBridge.insertTag(id, sourceName, cableName, epcCode, tagSeq, lat, lng, timeRead)) {
+            return;
+        }
         jdbcTemplate.update(
             "INSERT INTO " + TABLE_NAME
                 + " (ID, SOURCE_NAME, CABLE_NAME, EPC_CODE, TAG_SEQ, LAT, LNG, TIME_READ, UPLOADED_AT)"
@@ -134,6 +160,9 @@ public class CableTagPositionRepository {
     public void renameCable(String oldName, String newName) {
         ensureConfigured();
         ensureSchema();
+        if (nativeDbBridge.renameTagCable(oldName, newName)) {
+            return;
+        }
         jdbcTemplate.update(
             "UPDATE " + TABLE_NAME + " SET CABLE_NAME = ? WHERE CABLE_NAME = ?",
             newName, oldName
@@ -144,6 +173,9 @@ public class CableTagPositionRepository {
     public void updateTag(long id, String epcCode, String timeRead, double lat, double lng, Integer tagSeq) {
         ensureConfigured();
         ensureSchema();
+        if (nativeDbBridge.updateTag(id, epcCode, timeRead, lat, lng, tagSeq)) {
+            return;
+        }
         jdbcTemplate.update(
             "UPDATE " + TABLE_NAME + " SET EPC_CODE = ?, TIME_READ = ?, LAT = ?, LNG = ?, TAG_SEQ = ? WHERE ID = ?",
             epcCode,

@@ -44,13 +44,16 @@ public class ServiceCablePositioningController {
     private final DataFormatter dataFormatter = new DataFormatter();
     private final EpcMappingRepository epcMappingRepository;
     private final CableTagPositionRepository cableTagPositionRepository;
+    private final NativeLogicBridge nativeLogicBridge;
 
     public ServiceCablePositioningController(ObjectMapper objectMapper,
                                             EpcMappingRepository epcMappingRepository,
-                                            CableTagPositionRepository cableTagPositionRepository) {
+                                            CableTagPositionRepository cableTagPositionRepository,
+                                            NativeLogicBridge nativeLogicBridge) {
         this.objectMapper = objectMapper;
         this.epcMappingRepository = epcMappingRepository;
         this.cableTagPositionRepository = cableTagPositionRepository;
+        this.nativeLogicBridge = nativeLogicBridge;
         this.projectData = loadInitialProjectData();
     }
 
@@ -327,6 +330,14 @@ public class ServiceCablePositioningController {
     private List<Map<String, Object>> buildSegmentPolyline(Map<String, Object> segment) {
         List<Map<String, Object>> points = readPoints(segment);
         List<Map<String, Object>> tags = sortedTags(segment);
+        List<Map<String, Object>> nativeResult = nativeLogicBridge.buildSegmentPolyline(points, tags);
+        if (nativeResult != null) {
+            return nativeResult;
+        }
+        return buildSegmentPolylineJava(points, tags);
+    }
+
+    private List<Map<String, Object>> buildSegmentPolylineJava(List<Map<String, Object>> points, List<Map<String, Object>> tags) {
         if (!points.isEmpty() && !tags.isEmpty()) {
             List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
             Map<String, Object> startPoint = points.get(0);
@@ -530,7 +541,7 @@ public class ServiceCablePositioningController {
         if (length > 0.0d) {
             return length;
         }
-        double computed = polylineLength(readPoints(segment));
+        double computed = computePolylineLength(readPoints(segment));
         segment.put("lengthM", Double.valueOf(computed));
         segment.put("length_m", Double.valueOf(computed));
         return computed;
@@ -1104,6 +1115,10 @@ public class ServiceCablePositioningController {
     }
 
     private boolean isIncomingTimestampNewer(String incoming, String existing) {
+        Boolean nativeResult = nativeLogicBridge.isIncomingTimestampNewer(incoming, existing);
+        if (nativeResult != null) {
+            return nativeResult.booleanValue();
+        }
         if (trim(incoming).isEmpty()) {
             return false;
         }
@@ -1317,6 +1332,14 @@ public class ServiceCablePositioningController {
     private double toDouble(Object value) {
         Double number = toNullableDouble(value);
         return number == null ? 0.0d : number.doubleValue();
+    }
+
+    private double computePolylineLength(List<Map<String, Object>> points) {
+        Double nativeLength = nativeLogicBridge.polylineLength(points);
+        if (nativeLength != null) {
+            return nativeLength.doubleValue();
+        }
+        return polylineLength(points);
     }
 
     private static class SegmentRef {
